@@ -4,8 +4,7 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
-from prompts import SQL_SYSTEM
-
+from prompts import SQL_SYSTEM, EXPLAIN_SYSTEM
 load_dotenv()
 client = genai.Client()
 MODEL = "gemini-3.5-flash-lite"
@@ -45,16 +44,29 @@ def run_query(sql):
     return cols, rows
 
 
-if __name__ == "__main__":
-    question = input("Ask a question: ")
+def answer(question):
     sql = clean_sql(ask_llm(SQL_SYSTEM, question))
-    print("SQL:", sql)
 
     if sql == "CANNOT_ANSWER":
-        print("I can only answer questions about the vehicle stock.")
-    elif not is_safe(sql):
-        print("Blocked: unsafe query")
-    else:
+        return "I can only answer questions about the vehicle stock.", sql
+    if not is_safe(sql):
+        return "Sorry, I can't run that request.", sql
+
+    try:
         cols, rows = run_query(sql)
-        print("Columns:", cols)
-        print("Rows:", rows)
+    except sqlite3.Error as e:
+        return f"That query didn't work: {e}", sql
+
+    result = f"Columns: {cols}\nRows: {rows[:20]}"
+    reply = ask_llm(EXPLAIN_SYSTEM, f"Question: {question}\n\nQuery result:\n{result}")
+    return reply, sql
+
+
+if __name__ == "__main__":
+    while True:
+        question = input("\nAsk about vehicles (type 'quit' to stop): ")
+        if question.lower() == "quit":
+            break
+        reply, sql = answer(question)
+        print("SQL:", sql)
+        print("Answer:", reply)
