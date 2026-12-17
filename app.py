@@ -15,9 +15,7 @@ EXAMPLES = [
 ]
 
 st.title("Vehicle Stock Chatbot")
-st.caption("Ask questions about the vehicle stock in plain English. "
-           "The AI writes a read-only SQL query, the database gives the numbers, "
-           "and the AI explains them. Demo data is fake.")
+st.caption("Ask about our vehicle stock in plain English. Demo data is fake.")
 
 if not os.path.exists("vehicles.db"):
     st.error("vehicles.db not found. Run `python make_data.py` first.")
@@ -33,6 +31,7 @@ with st.sidebar:
         if st.button(q, use_container_width=True):
             st.session_state.pending = q
     st.divider()
+    show_sql = st.toggle("Show SQL (developer view)", value=False)
     if st.button("Clear chat", use_container_width=True):
         st.session_state.messages = []
         st.rerun()
@@ -42,7 +41,7 @@ with st.sidebar:
 for m in st.session_state.messages:
     with st.chat_message(m["role"]):
         st.write(m["content"])
-        if m.get("sql"):
+        if show_sql and m.get("sql"):
             with st.expander("SQL used"):
                 st.code(m["sql"], language="sql")
 
@@ -60,7 +59,7 @@ if question:
             except Exception as e:  # e.g. rate limit or network problem
                 reply, sql = f"Something went wrong calling the AI service: {e}", ""
         st.write(reply)
-        if sql:
+        if show_sql and sql:
             with st.expander("SQL used"):
                 st.code(sql, language="sql")
 
